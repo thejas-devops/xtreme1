@@ -1,40 +1,77 @@
-local/
-application-local.yml
-target/
+cat >> .gitignore <<'EOF'
 
-dist/
+# =================================
+# Terraform
+# =================================
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Terraform credentials
+.terraformrc
+terraform.rc
+
+# =================================
+# Environment and secrets
+# =================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# =================================
+# Node.js
+# =================================
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
-docker-compose.develop.yml
-docker-compose.override.yml
+# =================================
+# Java / Maven
+# =================================
+target/
+*.class
+*.jar
+*.war
 
-## local ##
-frontend/**/vite.config.local.*
-
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-
-### VS Code ###
+# =================================
+# IDE
+# =================================
 .vscode/
+.idea/
+*.iml
 
-### MacOS ###
+# =================================
+# OS
+# =================================
 .DS_Store
+Thumbs.db
+
+# =================================
+# Logs
+# =================================
+*.log
+logs/
+
+# =================================
+# Docker
+# =================================
+.docker/
+EOF

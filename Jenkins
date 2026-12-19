@@ -1,0 +1,147 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(
+            numToKeepStr: '10',
+            artifactNumToKeepStr: '5'
+        ))
+    }
+
+    environment {
+        AWS_REGION = 'ap-south-1'
+        AWS_ACCOUNT_ID = '968267516716'
+
+        BACKEND_REPO = 'xtreme1-backend'
+        FRONTEND_REPO = 'xtreme1-frontend'
+
+        APP_REPO = 'https://github.com/thejas-devops/xtreme1.git'
+        APP_BRANCH = 'main'
+    }
+
+    stages {
+
+        stage('Checkout Application') {
+            steps {
+                dir('app') {
+                    git branch: "${APP_BRANCH}",
+                        url: "${APP_REPO}"
+                }
+
+                script {
+                    env.IMAGE_TAG = sh(
+                        script: "git -C app rev-parse --short=12 HEAD",
+                        returnStdout: true
+                    ).trim()
+
+                    echo "Application commit: ${env.IMAGE_TAG}"
+                }
+            }
+        }
+
+        stage('Validate Source') {
+            steps {
+                sh '''
+                    test -f app/backend/Dockerfile
+                    test -f app/backend/pom.xml
+                    test -f app/frontend/Dockerfile
+                    test -f app/frontend/main/package.json
+
+                    echo "Source structure verified"
+                '''
+            }
+        }
+
+        stage('Build Backend Image') {
+            steps {
+                sh '''
+                    docker build \
+                      --pull \
+                      -t ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${BACKEND_REPO}:${IMAGE_TAG} \
+                      -f app/backend/Dockerfile \
+                      app/backend
+                '''
+            }
+        }
+
+        stage('Build Frontend Image') {
+            steps {
+                sh '''
+                    docker build \
+                      --pull \
+                      -t ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${FRONTEND_REPO}:${IMAGE_TAG} \
+                      -f app/frontend/Dockerfile \
+                      app/frontend
+                '''
+            }
+        }
+
+        stage('Authenticate AWS ECR') {
+            steps {
+                sh '''
+                    aws sts get-caller-identity
+
+                    aws ecr get-login-password \
+                      --region ${AWS_REGION} |
+                    docker login \
+                      --username AWS \
+                      --password-stdin \
+                      ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+                '''
+            }
+        }
+
+        stage('Push Backend Image') {
+            steps {
+                sh '''
+                    docker push \
+                      ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${BACKEND_REPO}:${IMAGE_TAG}
+                '''
+            }
+        }
+
+        stage('Push Frontend Image') {
+            steps {
+                sh '''
+                    docker push \
+                      ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${FRONTEND_REPO}:${IMAGE_TAG}
+                '''
+            }
+        }
+
+        stage('CI Summary') {
+            steps {
+                echo """
+                Xtreme1 CI completed.
+
+                Backend:
+                ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${BACKEND_REPO}:${IMAGE_TAG}
+
+                Frontend:
+                ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${FRONTEND_REPO}:${IMAGE_TAG}
+
+                Deployment: ON HOLD
+                """
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Xtreme1 CI pipeline completed successfully.'
+        }
+
+        failure {
+            echo 'Xtreme1 CI pipeline failed. Check the stage logs.'
+        }
+
+        always {
+            sh '''
+                docker logout ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com || true
+                docker image prune -f || true
+            '''
+        }
+    }
+}
